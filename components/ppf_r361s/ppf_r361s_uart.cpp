@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include <cstdio>
+#include <string>
 #include <map>
 
 #if defined(USE_ESP_IDF)
@@ -12,6 +14,21 @@
 
 namespace esphome {
 namespace ppf_r361s {
+
+// Local hex dump helper: ESPHome 2026.11 removed the std::string-returning
+// format_hex_pretty() overloads used for these debug logs.
+static std::string ppf_hex_(const uint8_t *d, size_t n) {
+  std::string s;
+  char b[4];
+  for (size_t i = 0; i < n; i++) {
+    snprintf(b, sizeof(b), "%02X.", d[i]);
+    s += b;
+  }
+  if (!s.empty())
+    s.pop_back();
+  return s;
+}
+static std::string ppf_hex_(const std::vector<uint8_t> &v) { return ppf_hex_(v.data(), v.size()); }
 
 static const char *const TAG = "ppf_r361s.uart";
 
@@ -56,7 +73,7 @@ void PPFR361SComponent::send_frame_(uint8_t frame_type, uint16_t opcode,
 
   frame[5] = this->calculate_checksum_(frame.data(), frame.size());
 
-  ESP_LOGI(TAG, "RAW TX FRAME (%d bytes, Opcode 0x%04X): %s", (int)frame.size(), opcode, format_hex_pretty(frame.data(), frame.size()).c_str());
+  ESP_LOGI(TAG, "RAW TX FRAME (%d bytes, Opcode 0x%04X): %s", (int)frame.size(), opcode, ppf_hex_(frame.data(), frame.size()).c_str());
   this->write_array(frame.data(), frame.size());
 }
 
@@ -79,7 +96,7 @@ void PPFR361SComponent::send_ack_(uint8_t rx_seq, uint16_t opcode, uint8_t statu
   frame.insert(frame.end(), inner.begin(), inner.end());
   frame[5] = this->calculate_checksum_(frame.data(), frame.size());
 
-  ESP_LOGI(TAG, "RAW TX ACK (Seq 0x%02X, Opcode 0x%04X): %s", rx_seq, opcode, format_hex_pretty(frame.data(), frame.size()).c_str());
+  ESP_LOGI(TAG, "RAW TX ACK (Seq 0x%02X, Opcode 0x%04X): %s", rx_seq, opcode, ppf_hex_(frame.data(), frame.size()).c_str());
   this->write_array(frame.data(), frame.size());
 }
 
@@ -128,7 +145,7 @@ void PPFR361SComponent::parse_rx_buffer_() {
 bool PPFR361SComponent::process_frame_(const uint8_t *frame, size_t len) {
   if (len < 10) return false;
 
-  ESP_LOGI(TAG, "RAW FRAME (%d bytes): %s", (int)len, format_hex_pretty(frame, len).c_str());
+  ESP_LOGI(TAG, "RAW FRAME (%d bytes): %s", (int)len, ppf_hex_(frame, len).c_str());
   uint8_t frame_type = frame[1];
   uint8_t rx_seq = frame[2];
   uint8_t proto_ver = frame[6];
@@ -155,7 +172,7 @@ bool PPFR361SComponent::process_frame_(const uint8_t *frame, size_t len) {
 
   ESP_LOGI(TAG, "UART RX: Opcode 0x%04X, ProtoVer 0x%02X, Status %d, KLV count %d", opcode, proto_ver, status, (int)klv_map.size());
   for (const auto &kv : klv_map) {
-    ESP_LOGI(TAG, "  -> KLV Key %d (len %d): %s", kv.first, (int)kv.second.size(), format_hex_pretty(kv.second).c_str());
+    ESP_LOGI(TAG, "  -> KLV Key %d (len %d): %s", kv.first, (int)kv.second.size(), ppf_hex_(kv.second).c_str());
   }
   this->handle_opcode_(opcode, status, klv_map);
   return true;
