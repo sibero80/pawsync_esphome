@@ -1,6 +1,8 @@
 substitutions:
   name: "pawsync-feeder"
   friendly_name: "Pawsync PPF-R361S Feeder"
+  # Boot-time fallback only (used by the SNTP clock until Home Assistant connects).
+  # At runtime the feeder follows Home Assistant's configured time zone.
   timezone: "America/New_York"
 
 esphome:
@@ -168,7 +170,9 @@ captive_portal:
 time:
   - platform: homeassistant
     id: ha_time
-    timezone: ${timezone}
+    # No explicit timezone: with ESPHome 2026.3+ and Home Assistant 2026.3+, the
+    # device receives HA's time zone on every time sync, so prebuilt firmware works
+    # in any time zone. Setting one here would pin the feeder to it.
     on_time_sync:
       then:
         - ppf_r361s.sync_clock:
